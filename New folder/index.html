@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hiểu Nhau - Hệ thống quản lý kết nối</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary: #8D6E63; /* Warm Brown */
+            --primary-dark: #5D4037;
+            --secondary: #D7CCC8; /* Soft Beige */
+            --bg: #FAF7F2; /* Warm Cream/White */
+            --card-bg: #FFFFFF;
+            --text-main: #3E2723; /* Dark Coffee Brown */
+            --text-muted: #795548;
+            --border: #E0D7D0;
+            --shadow: 0 10px 30px rgba(62, 39, 35, 0.08);
+            --radius: 20px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg: #2C2523;
+            --card-bg: #3E3532;
+            --text-main: #EFEBE9;
+            --text-muted: #BCAAA4;
+            --border: #4E4441;
+            --shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3 { font-family: 'Outfit', sans-serif; font-weight: 700; }
+
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: var(--card-bg);
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+        }
+
+        /* --- Components --- */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 24px;
+            border-radius: var(--radius);
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            border: none;
+            font-size: 15px;
+            gap: 10px;
+            width: 100%;
+        }
+        .btn-primary { background-color: var(--primary); color: white; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3); }
+        .btn-secondary { background-color: transparent; color: var(--text-main); border: 1.5px solid var(--border); }
+        .btn-ghost { background: none; border: none; color: var(--text-muted); padding: 8px; width: auto; cursor: pointer; }
+        .btn-sm { padding: 10px 16px; font-size: 13px; border-radius: 12px; }
+
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 500; font-size: 13px; color: var(--text-muted); }
+        .input-group input, .input-group textarea {
+            width: 100%; padding: 14px; border-radius: 16px; border: 1.5px solid var(--border);
+            background: var(--bg); color: var(--text-main); font-size: 15px; font-family: inherit;
+        }
+
+        /* --- Navigation --- */
+        nav {
+            padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; background: var(--card-bg); backdrop-filter: blur(10px); z-index: 100;
+            border-bottom: 1px solid var(--border);
+        }
+        .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--primary); font-size: 20px; cursor: pointer; }
+
+        /* --- Sidebar Menu --- */
+        #menu-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 200; display: none;
+        }
+        #sidebar {
+            position: fixed; top: 0; left: -280px; width: 280px; height: 100%;
+            background: var(--card-bg); z-index: 201; transition: left 0.3s ease;
+            padding: 40px 24px; display: flex; flex-direction: column;
+        }
+        .menu-item {
+            display: flex; align-items: center; gap: 12px; padding: 14px 0;
+            font-weight: 600; color: var(--text-main); cursor: pointer; border-bottom: 1px solid var(--border);
+        }
+        .menu-item:last-child { border-bottom: none; }
+        /* --- Landing Page Enhancements --- */
+        .landing-section { margin-bottom: 40px; }
+        .landing-section h3 { font-size: 20px; margin-bottom: 12px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        .landing-card { background: var(--bg); padding: 20px; border-radius: 20px; border: 1px solid var(--border); margin-bottom: 16px; }
+        .step-item { display: flex; gap: 16px; margin-bottom: 20px; }
+        .step-num {
+            width: 32px; height: 32px; background: var(--primary); color: white;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-weight: 800; flex-shrink: 0; font-size: 14px;
+        }
+
+        /* --- Views --- */
+        .view { display: none; padding: 20px; flex: 1; animation: slideUp 0.3s ease-out; overflow-y: auto; }
+        .view.active { display: flex; flex-direction: column; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Content Sections --- */
+        .phase-header { text-align: center; margin-bottom: 24px; }
+        .phase-header h2 { font-size: 24px; margin-bottom: 8px; }
+        .phase-header p { color: var(--text-muted); font-size: 14px; }
+
+        .auth-footer { text-align: center; margin-top: 24px; font-size: 14px; color: var(--text-muted); }
+        .auth-footer span { color: var(--primary); font-weight: 600; cursor: pointer; }
+
+        .about-img { width: 100%; border-radius: 20px; margin-bottom: 24px; }
+        .contact-info { background: var(--bg); padding: 20px; border-radius: 20px; margin-top: 24px; }
+
+        .room-card {
+            background: var(--bg); padding: 16px; border-radius: 18px; border: 1px solid var(--border);
+            margin-bottom: 12px; display: flex; align-items: center; gap: 14px; transition: var(--transition);
+        }
+
+        .badge { padding: 4px 8px; border-radius: 8px; font-size: 10px; font-weight: 700; }
+        .badge-parent { background: #EFEBE9; color: #5D4037; }
+        .badge-student { background: #D7CCC8; color: #3E2723; }
+
+        .hidden { display: none !important; }
+        .mt-auto { margin-top: auto; }
+
+        /* --- Custom Notification --- */
+        #notification {
+            position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+            background: var(--primary); color: #FAF7F2; padding: 14px 28px;
+            border-radius: 16px; z-index: 2000; display: none; font-weight: 600;
+            box-shadow: 0 10px 25px rgba(141, 110, 99, 0.2); font-size: 14px;
+            text-align: center; min-width: 280px;
+        }
+
+        /* --- New Create Room Styles --- */
+        .role-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .role-card {
+            border: 1.5px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: var(--transition);
+            background: var(--bg);
+            font-weight: 500;
+        }
+
+        .role-card.active {
+            border-color: var(--primary);
+            background: rgba(141, 110, 99, 0.05);
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <div id="menu-overlay" onclick="closeMenu()"></div>
+    <div id="sidebar">
+        <div class="logo" style="margin-bottom: 40px;">
+            <i data-lucide="heart-handshake"></i>
+            <span>Hiểu Nhau</span>
+        </div>
+        <div class="menu-item" onclick="goHome(); closeMenu()"><i data-lucide="home"></i> Trang chủ</div>
+        <div class="menu-item" onclick="showView('view-create-room'); closeMenu()"><i data-lucide="plus-circle"></i> Tạo phòng</div>
+        <div class="menu-item" onclick="showView('view-login'); closeMenu()"><i data-lucide="log-in"></i> Đăng nhập</div>
+        <div class="menu-item" onclick="showView('view-about'); closeMenu()"><i data-lucide="info"></i> Về chúng tôi</div>
+        <div class="menu-item" onclick="showView('view-contact'); closeMenu()"><i data-lucide="mail"></i> Liên hệ</div>
+        <div class="mt-auto menu-item" onclick="toggleTheme(); closeMenu()"><i data-lucide="moon"></i> Đổi giao diện</div>
+    </div>
+
+    <div class="container">
+        <nav>
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <button class="btn-ghost" onclick="openMenu()"><i data-lucide="menu"></i></button>
+                <div class="logo" onclick="goHome()">Hiểu Nhau</div>
+            </div>
+            <button class="btn-ghost" id="user-profile-btn" onclick="showView('view-login')">
+                <i data-lucide="user" id="user-icon-placeholder"></i>
+                <img id="user-avatar" src="" style="display:none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary);">
+            </button>
+        </nav>
+
+        <!-- View: Landing / Home -->
+        <div id="view-landing" class="view active">
+            <!-- Hero -->
+            <div class="phase-header" style="margin-top: 20px;">
+                <h1>Gắn kết qua <span>thấu hiểu</span></h1>
+                <p>Nơi phụ huynh và con cái tìm thấy tiếng nói chung qua ngôn ngữ của trái tim.</p>
+            </div>
+            
+            <img id="hero-main-img" src="hero-warm.png" style="width: 100%; border-radius: 24px; margin-bottom: 32px; border: 4px solid white; box-shadow: var(--shadow);" alt="Warm Home">
+
+            <!-- Section: Ý nghĩa -->
+            <div class="landing-section">
+                <h3><i data-lucide="heart"></i> Ý nghĩa của Hiểu Nhau</h3>
+                <div class="landing-card">
+                    <p style="font-size: 14px; color: var(--text-muted);">
+                        Trong guồng quay hối hả của cuộc sống, đôi khi chúng ta quên mất cách lắng nghe. <b>Hiểu Nhau</b> không chỉ là một ứng dụng, mà là một "chiếc cầu" giúp xóa tan những hiểu lầm, tháo gỡ những nút thắt cảm xúc giữa hai thế hệ.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Section: Cách sử dụng -->
+            <div class="landing-section">
+                <h3><i data-lucide="help-circle"></i> 4 bước để xích lại gần nhau</h3>
+                <div class="landing-card">
+                    <div class="step-item">
+                        <div class="step-num">1</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 15px;">Tạo phòng & Mời</div>
+                            <div style="font-size: 13px; color: var(--text-muted);">Tạo một không gian riêng và gửi mã cho người thân của bạn.</div>
+                        </div>
+                    </div>
+                    <div class="step-item">
+                        <div class="step-num">2</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 15px;">Đặt câu hỏi riêng</div>
+                            <div style="font-size: 13px; color: var(--text-muted);">Mỗi bên bí mật nhập những điều mình luôn thắc mắc về đối phương.</div>
+                        </div>
+                    </div>
+                    <div class="step-item">
+                        <div class="step-num">3</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 15px;">Làm bài test chung</div>
+                            <div style="font-size: 13px; color: var(--text-muted);">Cả hai cùng trả lời toàn bộ các câu hỏi đã được gộp lại.</div>
+                        </div>
+                    </div>
+                    <div class="step-item" style="margin-bottom: 0;">
+                        <div class="step-num">4</div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 15px;">Nhận lời khuyên AI</div>
+                            <div style="font-size: 13px; color: var(--text-muted);">Xem so sánh góc nhìn và nhận tư vấn chân thành từ AI.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section: AI Application -->
+            <div class="landing-section">
+                <h3><i data-lucide="cpu"></i> Công nghệ AI thấu cảm</h3>
+                <div class="landing-card" style="border-left: 4px solid var(--secondary);">
+                    <p style="font-size: 14px; color: var(--text-muted);">
+                        AI của chúng tôi được huấn luyện để <b>phân tích cảm xúc trung lập</b>. Nó không đóng vai trò quan tòa, mà là một người bạn thông thái giúp bạn nhận ra:
+                    </p>
+                    <ul style="font-size: 13px; color: var(--text-muted); margin-top: 10px; padding-left: 16px;">
+                        <li>Điểm chung mà cả hai chưa nhận ra.</li>
+                        <li>Sự khác biệt trong kỳ vọng dẫn đến hiểu lầm.</li>
+                        <li>Cách giao tiếp hiệu quả hơn cho từng trường hợp cụ thể.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div style="padding-bottom: 40px;">
+                <button class="btn btn-primary" onclick="showView('view-create-room')">
+                    Bắt đầu ngay
+                    <i data-lucide="arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- View: Dashboard Đã Bị Loại Bỏ -->
+
+        <!-- View: Login -->
+        <div id="view-login" class="view">
+            <div class="phase-header">
+                <h2>Chào mừng quay lại</h2>
+                <p>Đăng nhập để tiếp tục hành trình gắn kết.</p>
+            </div>
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" placeholder="email@vi-du.com">
+            </div>
+            <div class="input-group">
+                <label>Mật khẩu</label>
+                <input type="password" placeholder="••••••••">
+            </div>
+            <button class="btn btn-primary" onclick="simulateAuth()">Đăng nhập</button>
+            <div class="auth-footer">Chưa có tài khoản? <span onclick="showView('view-register')">Đăng ký ngay</span></div>
+            <div style="margin-top: 24px; text-align: center; color: var(--text-muted); font-size: 12px;">Hoặc</div>
+            <button class="btn btn-secondary" style="margin-top: 16px; gap: 12px;">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" style="width: 20px;"> Tiếp tục với Google
+            </button>
+        </div>
+
+        <!-- View: Register -->
+        <div id="view-register" class="view">
+            <div class="phase-header">
+                <h2>Tạo tài khoản mới</h2>
+                <p>Bắt đầu xây dựng không gian thấu hiểu gia đình.</p>
+            </div>
+            <div class="input-group">
+                <label>Họ và tên</label>
+                <input type="text" placeholder="Nguyễn Văn A">
+            </div>
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" placeholder="email@vi-du.com">
+            </div>
+            <div class="input-group">
+                <label>Mật khẩu</label>
+                <input type="password" placeholder="••••••••">
+            </div>
+            <button class="btn btn-primary" onclick="simulateAuth()">Đăng ký</button>
+            <div class="auth-footer">Đã có tài khoản? <span onclick="showView('view-login')">Đăng nhập</span></div>
+        </div>
+
+        <!-- View: About Us -->
+        <div id="view-about" class="view">
+            <button class="btn-ghost" style="margin-bottom: 16px;" onclick="goHome()"><i data-lucide="chevron-left"></i> Quay lại</button>
+            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=family&backgroundColor=b6e3f4" class="about-img" alt="About">
+            <h2>Về chúng tôi</h2>
+            <p style="margin-top: 16px; color: var(--text-muted);">
+                <b>Hiểu Nhau</b> ra đời với sứ mệnh thu hẹp khoảng cách thế hệ. Chúng tôi tin rằng sự thấu hiểu bắt đầu từ những câu hỏi đúng và sự lắng nghe chân thành.
+            </p>
+            <p style="margin-top: 16px; color: var(--text-muted);">
+                Ứng dụng sử dụng trí tuệ nhân tạo (AI) để phân tích các góc nhìn khác nhau giữa phụ huynh và con cái, từ đó đưa ra những lời khuyên trung lập, tích cực và đầy yêu thương.
+            </p>
+            <div class="contact-info">
+                <h3 style="font-size: 16px; margin-bottom: 8px;">Giá trị cốt lõi</h3>
+                <ul style="font-size: 14px; padding-left: 20px; color: var(--text-muted);">
+                    <li>Lắng nghe không phán xét</li>
+                    <li>Bảo mật và an toàn</li>
+                    <li>Gắn kết bền vững</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- View: Contact -->
+        <div id="view-contact" class="view">
+            <div class="phase-header">
+                <h2>Liên hệ</h2>
+                <p>Chúng tôi luôn sẵn sàng lắng nghe ý kiến từ bạn.</p>
+            </div>
+            <div class="input-group">
+                <label>Tên của bạn</label>
+                <input type="text" placeholder="Họ và tên">
+            </div>
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" placeholder="email@vi-du.com">
+            </div>
+            <div class="input-group">
+                <label>Tin nhắn</label>
+                <textarea rows="4" placeholder="Lời nhắn của bạn..."></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="alert('Cảm ơn bạn! Chúng tôi đã nhận được tin nhắn.'); goHome();">Gửi tin nhắn</button>
+            <div class="contact-info">
+                <p style="font-size: 14px; display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                    <i data-lucide="phone" size="16"></i> 1900 1234
+                </p>
+                <p style="font-size: 14px; display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="mail" size="16"></i> hotro@hieunhau.vn
+                </p>
+            </div>
+        </div>
+
+        <!-- View: Create Room (Redesigned) -->
+        <div id="view-create-room" class="view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px;">
+                <button class="btn-ghost" onclick="goHome()"><i data-lucide="arrow-left"></i></button>
+                <div class="logo" style="margin: 0 auto 0 12px;">
+                    <i data-lucide="heart-handshake"></i>
+                    <span>Hiểu Nhau</span>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <!-- Sáng tối và hồ sơ cá nhân đã được loại bỏ -->
+                </div>
+            </div>
+
+            <div class="form-container">
+                <h1 style="font-size: 32px; margin-bottom: 12px;">Tạo phòng mới</h1>
+                <p style="color: var(--text-muted); margin-bottom: 32px;">Tạo không gian riêng tư để chia sẻ và thấu hiểu cùng nhau.</p>
+
+                <div class="input-group">
+                    <label>Tên phòng</label>
+                    <input type="text" id="new-room-name" placeholder="Nhập tên phòng (VD: Gia đình nhỏ)">
+                </div>
+
+                <div class="input-group">
+                    <label>Vai trò của bạn</label>
+                    <div class="role-options">
+                        <div class="role-card" id="role-create-parent" onclick="selectRoleCreate('parent')">
+                            <i data-lucide="users"></i> Phụ huynh
+                        </div>
+                        <div class="role-card" id="role-create-student" onclick="selectRoleCreate('student')">
+                            <i data-lucide="graduation-cap"></i> Học sinh
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Mô tả (không bắt buộc)</label>
+                    <textarea id="new-room-desc" rows="3" placeholder="Mô tả ngắn về mục đích của phòng..."></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label>Mã phòng</label>
+                    <input type="text" id="new-room-custom-code" readonly style="background: var(--border); cursor: not-allowed; opacity: 0.7;">
+                </div>
+
+                <button class="btn btn-primary" style="margin-top: 12px;" onclick="createNewRoom()">Tạo phòng</button>
+                <p style="text-align: center; font-size: 13px; color: var(--text-muted); margin-top: 16px;">
+                    Bạn có thể mời thành viên sau khi tạo phòng.
+                </p>
+            </div>
+        </div>
+
+        <!-- Room Process Views (Role, Collect, Waiting, Quiz, Result - Minimized for brevity) -->
+        <div id="view-role-setup" class="view">
+            <div class="phase-header"><h2 id="role-room-name"></h2><p>Chọn vai trò của bạn.</p></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+                <div class="room-card" style="flex-direction: column; cursor: pointer; text-align: center; padding: 20px;" id="role-parent" onclick="selectRole('parent')"><i data-lucide="users"></i><div>Phụ huynh</div></div>
+                <div class="room-card" style="flex-direction: column; cursor: pointer; text-align: center; padding: 20px;" id="role-student" onclick="selectRole('student')"><i data-lucide="graduation-cap"></i><div>Học sinh</div></div>
+            </div>
+            <div class="input-group"><label>Tên của bạn</label><input type="text" id="user-name"></div>
+            <button class="btn btn-primary mt-auto" onclick="startCollection()">Bắt đầu</button>
+        </div>
+        <div id="view-collect" class="view">
+            <div class="phase-header"><h2>Câu hỏi</h2><p>Nhập điều muốn hỏi.</p></div>
+            <div class="input-group"><div style="display:flex;gap:8px"><input type="text" id="question-input"><button class="btn btn-primary" style="width:auto;padding:12px" onclick="addQuestion()"><i data-lucide="plus"></i></button></div></div>
+            <div id="question-list" style="flex:1;overflow-y:auto;margin-bottom:16px"></div>
+            <button class="btn btn-primary" id="btn-finish-collect" onclick="finishCollection()" disabled>Hoàn thành</button>
+        </div>
+        <div id="view-waiting" class="view" style="text-align:center;justify-content:center">
+            <i data-lucide="clock" size="48" class="animate-pulse" style="color:var(--primary);margin-bottom:20px"></i>
+            <h2>Đang chờ...</h2>
+            <div class="input-group" style="margin-top:20px"><label>Mã phòng</label><div style="display:flex;gap:8px"><input type="text" readonly id="room-code"><button class="btn btn-secondary" style="width:auto;padding:12px" onclick="copyCode()"><i data-lucide="copy"></i></button></div></div>
+            <button class="btn btn-secondary" style="margin-top:20px" onclick="checkStatus()">Cập nhật</button>
+            <button class="btn-ghost" style="margin-top:24px;font-size:11px" onclick="mockOtherUser()">Demo: Giả lập đối phương</button>
+        </div>
+        <div id="view-quiz" class="view"><div class="phase-header"><h2>Bài Test</h2></div><div id="quiz-list" style="flex:1;overflow-y:auto;margin-bottom:16px"></div><button class="btn btn-primary" onclick="submitAnswers()">Gửi đáp án</button></div>
+        <div id="view-result" class="view"><div class="phase-header"><h2>AI Advice</h2></div><div id="result-content" style="flex:1;overflow-y:auto;margin-bottom:16px"></div><button class="btn btn-primary" onclick="goHome()">Xong</button></div>
+    </div>
+
+    <div id="notification"></div>
+
+    <script>
+        let appState = { isLoggedIn: false, user: { name: "", role: "" }, currentRoomId: null, rooms: {}, createForm: { role: "", type: "family" } };
+        function saveState() { localStorage.setItem('hieu_nhau_v3', JSON.stringify(appState)); }
+        function loadState() { const s = localStorage.getItem('hieu_nhau_v3'); if(s) appState = JSON.parse(s); updateUserUI(); }
+        function showView(id) { 
+            document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); 
+            document.getElementById(id).classList.add('active'); 
+            if(id === 'view-create-room') resetCreateForm();
+            updateUserUI();
+            window.scrollTo(0,0); 
+            if(window.lucide) lucide.createIcons();
+        }
+
+        function updateUserUI() {
+            const placeholder = document.getElementById('user-icon-placeholder');
+            const avatar = document.getElementById('user-avatar');
+            if (appState.isLoggedIn && appState.user.photoURL) {
+                placeholder.style.display = 'none';
+                avatar.src = appState.user.photoURL;
+                avatar.style.display = 'block';
+            } else {
+                placeholder.style.display = 'block';
+                avatar.style.display = 'none';
+            }
+        }
+        function goHome() { showView('view-landing'); }
+        function openMenu() { document.getElementById('menu-overlay').style.display = 'block'; document.getElementById('sidebar').style.left = '0'; }
+        function closeMenu() { document.getElementById('menu-overlay').style.display = 'none'; document.getElementById('sidebar').style.left = '-280px'; }
+        
+        function showNotification(msg) {
+            const n = document.getElementById('notification');
+            n.innerText = msg;
+            n.style.display = 'block';
+            setTimeout(() => { n.style.display = 'none'; }, 3000);
+        }
+
+        function simulateAuth() { 
+            appState.isLoggedIn = true;
+            appState.user.name = "Người dùng Demo";
+            appState.user.photoURL = "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix";
+            saveState();
+            showNotification("Đăng nhập thành công!"); 
+            goHome(); 
+        }
+
+        // Create Room Logic
+        function resetCreateForm() {
+            appState.createForm = { role: "", type: "family" };
+            document.querySelectorAll('.role-card').forEach(c => c.classList.remove('active'));
+            document.getElementById('new-room-name').value = "";
+            document.getElementById('new-room-desc').value = "";
+            
+            // Auto generate and display ID
+            const autoId = "HN-" + Math.random().toString(36).substr(2,4).toUpperCase();
+            document.getElementById('new-room-custom-code').value = autoId;
+        }
+
+        function selectRoleCreate(role) {
+            appState.createForm.role = role;
+            document.querySelectorAll('.role-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(`role-create-${role}`).classList.add('active');
+        }
+
+        // Dashboard Removed
+
+        function createNewRoom() {
+            if(!appState.isLoggedIn) {
+                showNotification("Bạn cần đăng nhập để tạo phòng!");
+                showView('view-login');
+                return;
+            }
+            const n = document.getElementById('new-room-name').value.trim(); if(!n) { showNotification("Vui lòng nhập tên phòng"); return; }
+            const role = appState.createForm.role; if(!role) { showNotification("Vui lòng chọn vai trò của bạn"); return; }
+            
+            const desc = document.getElementById('new-room-desc').value.trim();
+            const customCode = document.getElementById('new-room-custom-code').value.trim();
+            
+            const id = document.getElementById('new-room-custom-code').value;
+            
+            appState.rooms[id] = { 
+                id, 
+                name: n, 
+                type: appState.createForm.type,
+                description: desc,
+                parentDone: role === 'parent', 
+                studentDone: role === 'student', 
+                parentQuestions: [], 
+                studentQuestions: [], 
+                parentAnswers: {}, 
+                studentAnswers: {}, 
+                parentFinishedAnswers: false, 
+                studentFinishedAnswers: false 
+            };
+            
+            // Set user role for this session
+            appState.user.role = role;
+            
+            saveState(); 
+            showNotification("Tạo phòng thành công!");
+            enterRoom(id);
+        }
+
+        function enterRoom(id) { appState.currentRoomId = id; const r = appState.rooms[id]; document.getElementById('role-room-name').innerText = r.name; document.getElementById('room-code').value = id; checkStatus(); }
+        function selectRole(r) { appState.user.role = r; document.getElementById('role-parent').style.borderColor = r==='parent'?'var(--primary)':'var(--border)'; document.getElementById('role-student').style.borderColor = r==='student'?'var(--primary)':'var(--border)'; }
+        function startCollection() { const n = document.getElementById('user-name').value.trim(); if(!n||!appState.user.role) return; appState.user.name = n; currentQuestions = []; renderQuestions(); showView('view-collect'); }
+        
+        let currentQuestions = [];
+        function addQuestion() { const i = document.getElementById('question-input'); if(!i.value.trim()) return; currentQuestions.push(i.value.trim()); i.value=""; renderQuestions(); document.getElementById('btn-finish-collect').disabled = currentQuestions.length<2; }
+        function renderQuestions() { const l = document.getElementById('question-list'); l.innerHTML = ""; currentQuestions.forEach((q,i)=>{ const d = document.createElement('div'); d.className="question-item"; d.innerHTML=`<div style="flex:1">${q}</div><button class="btn-ghost" onclick="removeQuestion(${i})"><i data-lucide="x"></i></button>`; l.appendChild(d); }); lucide.createIcons(); }
+        function removeQuestion(i) { currentQuestions.splice(i,1); renderQuestions(); }
+        function finishCollection() { const r = appState.rooms[appState.currentRoomId]; if(appState.user.role==='parent') r.parentDone=true, r.parentQuestions=currentQuestions; else r.studentDone=true, r.studentQuestions=currentQuestions; saveState(); checkStatus(); }
+
+        function checkStatus() {
+            const r = appState.rooms[appState.currentRoomId];
+            if(r.parentDone && r.studentDone) {
+                const finished = (appState.user.role==='parent'?r.parentFinishedAnswers:r.studentFinishedAnswers);
+                if(finished) { if(r.parentFinishedAnswers && r.studentFinishedAnswers) renderResults(), showView('view-result'); else showView('view-waiting'); }
+                else renderQuiz(), showView('view-quiz');
+            } else {
+                const sideDone = (appState.user.role==='parent'?r.parentDone:r.studentDone);
+                if(sideDone) showView('view-waiting'); else showView('view-role-setup');
+            }
+        }
+
+        function mockOtherUser() {
+            const r = appState.rooms[appState.currentRoomId];
+            if(appState.user.role==='parent') { r.studentDone=true; r.studentQuestions=["Bạn thấy tôi thế nào?","Bố mẹ có hiểu con không?"]; if(r.parentFinishedAnswers) r.studentFinishedAnswers=true, r.studentAnswers={0:"Tốt",1:"Có ạ"}; }
+            else { r.parentDone=true; r.parentQuestions=["Con thích ăn gì?","Điều gì con buồn?"]; if(r.studentFinishedAnswers) r.parentFinishedAnswers=true, r.parentAnswers={0:"Cơm",1:"Học hành"}; }
+            saveState(); checkStatus();
+        }
+
+        function renderQuiz() {
+            const r = appState.rooms[appState.currentRoomId]; const l = document.getElementById('quiz-list'); l.innerHTML = "";
+            const q = [...r.parentQuestions.map(t=>({t,a:'Phụ huynh'})), ...r.studentQuestions.map(t=>({t,a:'Học sinh'}))];
+            q.forEach((v,i)=>{ const d=document.createElement('div'); d.className="room-card"; d.style.flexDirection="column"; d.innerHTML=`<div style="font-weight:700;margin-bottom:8px">${v.t}</div><textarea id="ans-${i}" rows="2" style="width:100%;padding:10px;border-radius:12px;background:var(--card-bg);color:var(--text-main);border:1px solid var(--border);"></textarea>`; l.appendChild(d); });
+        }
+        function submitAnswers() {
+            const r = appState.rooms[appState.currentRoomId]; const count = r.parentQuestions.length + r.studentQuestions.length;
+            let a = {}; for(let i=0;i<count;i++) { const v=document.getElementById(`ans-${i}`).value.trim(); if(!v) return; a[i]=v; }
+            if(appState.user.role==='parent') r.parentAnswers=a, r.parentFinishedAnswers=true; else r.studentAnswers=a, r.studentFinishedAnswers=true;
+            saveState(); checkStatus();
+        }
+
+        function renderResults() {
+            const r = appState.rooms[appState.currentRoomId]; const c = document.getElementById('result-content'); c.innerHTML = "";
+            const all = [...r.parentQuestions, ...r.studentQuestions];
+            all.forEach((q,i)=>{
+                const d = document.createElement('div'); d.className="room-card"; d.style.flexDirection="column";
+                d.innerHTML=`<div style="font-size:12px;margin-bottom:8px">${q}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%"><div style="padding:10px;background:rgba(59,130,246,0.1);border-radius:10px">${r.parentAnswers[i]}</div><div style="padding:10px;background:rgba(251,113,133,0.1);border-radius:10px">${r.studentAnswers[i]}</div></div>`;
+                c.appendChild(d);
+            });
+            lucide.createIcons();
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.getAttribute('data-theme') === 'dark';
+            html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            document.getElementById('theme-btn').innerHTML = isDark ? '<i data-lucide="sun"></i>' : '<i data-lucide="moon"></i>';
+            lucide.createIcons();
+        }
+        function copyCode() { navigator.clipboard.writeText(document.getElementById('room-code').value); alert("Đã copy!"); }
+        window.onload = () => { loadState(); lucide.createIcons(); };
+    </script>
+</body>
+</html>
